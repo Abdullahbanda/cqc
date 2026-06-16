@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CQC Compliance Hub</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  /* ── TOKENS ─────────────────────────────────────────────────────── */
+  :root {
+    --navy:    #0f2342;
+    --teal:    #0d7a6e;
+    --teal-lt: #e6f4f2;
+    --amber:   #e8922a;
+    --red:     #c0392b;
+    --green:   #1a7a4a;
+    --mid:     #4a5568;
+    --border:  #d1dbe8;
+    --bg:      #f5f7fa;
+    --white:   #ffffff;
+    --shadow:  0 2px 8px rgba(15,35,66,.10);
+    --radius:  10px;
+    --font:    'Segoe UI', system-ui, sans-serif;
+  }
+
+  /* ── RESET ───────────────────────────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font); background: var(--bg); color: var(--navy); min-height: 100vh; }
+  a { color: var(--teal); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  /* ── HEADER ──────────────────────────────────────────────────────── */
+  header {
+    background: var(--navy);
+    padding: 0 32px;
+    display: flex; align-items: center; justify-content: space-between;
+    height: 60px;
+    position: sticky; top: 0; z-index: 100;
+    box-shadow: 0 2px 12px rgba(0,0,0,.25);
+  }
+  .logo { display: flex; align-items: center; gap: 10px; }
+  .logo-mark {
+    width: 32px; height: 32px; border-radius: 6px;
+    background: var(--teal); display: flex; align-items: center; justify-content: center;
+    font-weight: 800; color: #fff; font-size: 14px; letter-spacing: -.5px;
+  }
+  .logo-text { color: #fff; font-size: 16px; font-weight: 600; letter-spacing: .2px; }
+  .logo-text span { color: #7ec8c2; font-weight: 400; }
+  #config-btn {
+    background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.2);
+    padding: 6px 14px; border-radius: 6px; font-size: 13px; cursor: pointer; font-family: var(--font);
+    transition: background .15s;
+  }
+  #config-btn:hover { background: rgba(255,255,255,.22); }
+
+  /* ── LAYOUT ──────────────────────────────────────────────────────── */
+  .page { max-width: 1100px; margin: 0 auto; padding: 28px 20px; }
+
+  /* ── CONFIG BANNER ───────────────────────────────────────────────── */
+  #config-banner {
+    background: #fff3cd; border: 1px solid #ffc107; border-radius: var(--radius);
+    padding: 16px 20px; margin-bottom: 24px; display: none;
+  }
+  #config-banner h3 { font-size: 14px; font-weight: 700; color: #856404; margin-bottom: 12px; }
+  .config-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .config-grid input {
+    padding: 8px 12px; border: 1px solid #ced4da; border-radius: 6px;
+    font-size: 13px; font-family: var(--font); width: 100%;
+  }
+  #save-config {
+    margin-top: 10px; background: var(--amber); color: #fff; border: none;
+    padding: 8px 18px; border-radius: 6px; font-size: 13px; cursor: pointer;
+    font-family: var(--font); font-weight: 600;
+  }
+
+  /* ── DOMAIN TABS ─────────────────────────────────────────────────── */
+  .domain-bar {
+    display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 24px;
+  }
+  .domain-tab {
+    padding: 7px 16px; border-radius: 20px; font-size: 13px; font-weight: 600;
+    cursor: pointer; border: 2px solid transparent; transition: all .15s;
+    background: var(--white); color: var(--mid); border-color: var(--border);
+  }
+  .domain-tab:hover { border-color: var(--teal); color: var(--teal); }
+  .domain-tab.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+  .domain-tab .dot {
+    display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+    margin-right: 6px; vertical-align: middle;
+  }
+
+  /* ── MAIN GRID ───────────────────────────────────────────────────── */
+  .main-grid { display: grid; grid-template-columns: 360px 1fr; gap: 24px; align-items: start; }
+  @media (max-width: 800px) { .main-grid { grid-template-columns: 1fr; } }
+
+  /* ── CARD ────────────────────────────────────────────────────────── */
+  .card {
+    background: var(--white); border-radius: var(--radius);
+    border: 1px solid var(--border); box-shadow: var(--shadow); padding: 22px;
+  }
+  .card-title {
+    font-size: 13px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .8px; color: var(--mid); margin-bottom: 16px;
+    padding-bottom: 12px; border-bottom: 1px solid var(--border);
+  }
+
+  /* ── FORM ────────────────────────────────────────────────────────── */
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 12px; font-weight: 600; color: var(--mid); margin-bottom: 5px; letter-spacing: .3px; }
+  .field input, .field select, .field textarea {
+    width: 100%; padding: 9px 12px; border: 1px solid var(--border);
+    border-radius: 7px; font-size: 14px; font-family: var(--font);
+    color: var(--navy); background: #fff; transition: border-color .15s;
+    outline: none;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus {
+    border-color: var(--teal); box-shadow: 0 0 0 3px rgba(13,122,110,.08);
+  }
+  .field textarea { resize: vertical; min-height: 68px; }
+
+  /* domain colour on select */
+  select[name="domain"] { font-weight: 600; }
+
+  #submit-btn {
+    width: 100%; padding: 11px; background: var(--teal); color: #fff;
+    border: none; border-radius: 8px; font-size: 14px; font-weight: 700;
+    cursor: pointer; font-family: var(--font); transition: background .15s;
+    margin-top: 4px;
+  }
+  #submit-btn:hover { background: #0a6359; }
+  #submit-btn:disabled { background: #9ec8c4; cursor: not-allowed; }
+  .form-msg { font-size: 12px; margin-top: 8px; min-height: 18px; }
+  .form-msg.ok { color: var(--green); }
+  .form-msg.err { color: var(--red); }
+
+  /* ── EVIDENCE LIST ───────────────────────────────────────────────── */
+  .list-header {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px;
+  }
+  .list-count { font-size: 12px; color: var(--mid); }
+  #evidence-list { display: flex; flex-direction: column; gap: 10px; min-height: 80px; }
+  .ev-item {
+    border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px;
+    background: #fafbfc; display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 10px; transition: box-shadow .15s;
+  }
+  .ev-item:hover { box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+  .ev-body { flex: 1; min-width: 0; }
+  .ev-title { font-size: 14px; font-weight: 600; color: var(--navy); margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ev-meta { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 4px; }
+  .badge {
+    display: inline-block; padding: 2px 8px; border-radius: 10px;
+    font-size: 11px; font-weight: 700; letter-spacing: .3px;
+  }
+  .badge-domain { background: var(--navy); color: #fff; }
+  .badge-cat { background: var(--teal-lt); color: var(--teal); }
+  .ev-notes { font-size: 12px; color: var(--mid); margin-top: 4px; }
+  .ev-actions { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+  .btn-open {
+    font-size: 12px; padding: 5px 11px; background: var(--teal-lt);
+    color: var(--teal); border: 1px solid #b8deda; border-radius: 6px;
+    cursor: pointer; text-decoration: none; white-space: nowrap; font-weight: 600;
+    font-family: var(--font); transition: background .15s;
+  }
+  .btn-open:hover { background: #cde9e6; }
+  .btn-del {
+    font-size: 12px; padding: 5px 10px; background: #fdecea;
+    color: var(--red); border: 1px solid #f5c6c3; border-radius: 6px;
+    cursor: pointer; font-family: var(--font); transition: background .15s;
+  }
+  .btn-del:hover { background: #f9d0cd; }
+
+  .empty-state {
+    text-align: center; padding: 40px 20px; color: var(--mid); font-size: 14px;
+  }
+  .empty-state strong { display: block; font-size: 28px; margin-bottom: 6px; }
+
+  /* ── AI SECTION ──────────────────────────────────────────────────── */
+  .ai-section { margin-top: 24px; }
+  #ai-btn {
+    width: 100%; padding: 14px; background: var(--navy); color: #fff;
+    border: none; border-radius: 8px; font-size: 15px; font-weight: 700;
+    cursor: pointer; font-family: var(--font); display: flex; align-items: center;
+    justify-content: center; gap: 10px; transition: background .15s;
+  }
+  #ai-btn:hover { background: #1a3558; }
+  #ai-btn:disabled { background: #8898b0; cursor: not-allowed; }
+  .ai-icon { font-size: 18px; }
+
+  #ai-results {
+    margin-top: 16px; display: none;
+  }
+  #ai-results .card { padding: 20px 24px; }
+  .ai-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 16px;
+  }
+  .ai-header h3 { font-size: 15px; font-weight: 700; color: var(--navy); }
+  .ai-stamp { font-size: 11px; color: var(--mid); }
+
+  .domain-result { margin-bottom: 18px; padding-bottom: 18px; border-bottom: 1px solid var(--border); }
+  .domain-result:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+  .domain-result-header {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 8px;
+  }
+  .domain-result-name { font-size: 14px; font-weight: 700; color: var(--navy); }
+  .status-pill {
+    font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 10px;
+  }
+  .status-good { background: #d4edda; color: var(--green); }
+  .status-weak { background: #fff3cd; color: #856404; }
+  .status-risk { background: #fde; color: var(--red); }
+  .domain-result p { font-size: 13px; color: var(--mid); line-height: 1.6; }
+  .domain-result ul { margin: 6px 0 0 16px; }
+  .domain-result li { font-size: 13px; color: var(--mid); line-height: 1.7; }
+
+  #ai-raw { font-size: 13px; color: var(--mid); line-height: 1.7; white-space: pre-wrap; }
+
+  /* ── LOADING SPINNER ─────────────────────────────────────────────── */
+  .spinner {
+    width: 18px; height: 18px; border: 2px solid rgba(255,255,255,.3);
+    border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite;
+    display: none;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── DOMAIN COLOURS ──────────────────────────────────────────────── */
+  .d-safe     { background: #e0f0ff; color: #1565c0; }
+  .d-effective{ background: #e8f5e9; color: #2e7d32; }
+  .d-caring   { background: #fce4ec; color: #ad1457; }
+  .d-responsive{ background: #fff3e0; color: #e65100; }
+  .d-wellled  { background: #ede7f6; color: #4527a0; }
+</style>
+</head>
+<body>
+
+<!-- ── HEADER ─────────────────────────────────────────────────── -->
+<header>
+  <div class="logo">
+    <div class="logo-mark">CQC</div>
+    <div class="logo-text">Compliance Hub <span>· Evidence Tracker</span></div>
+  </div>
+  <button id="config-btn" onclick="toggleConfig()">⚙ Settings</button>
+</header>
+
+<!-- ── CONFIG BANNER ─────────────────────────────────────────── -->
+<div class="page" style="padding-bottom:0">
+  <div id="config-banner">
+    <h3>🔑 Enter your API keys to get started</h3>
+    <div class="config-grid">
+      <input id="cfg-supabase-url" placeholder="Supabase Project URL (https://xxx.supabase.co)" />
+      <input id="cfg-supabase-key" placeholder="Supabase Anon Key" />
+      <input id="cfg-openai-key"   placeholder="OpenAI API Key (sk-...)" style="grid-column:1/-1" />
+    </div>
+    <button id="save-config" onclick="saveConfig()">Save & Connect</button>
+    <p style="font-size:12px;color:#856404;margin-top:8px;">Keys are stored in your browser only. Never sent anywhere except Supabase & OpenAI directly.</p>
+  </div>
+</div>
+
+<!-- ── PAGE ───────────────────────────────────────────────────── -->
+<div class="page">
+
+  <!-- Domain filter tabs -->
+  <div class="domain-bar">
+    <button class="domain-tab active" onclick="filterDomain('all')">
+      <span class="dot" style="background:#4a5568"></span>All Domains
+    </button>
+    <button class="domain-tab" onclick="filterDomain('Safe')">
+      <span class="dot" style="background:#1565c0"></span>Safe
+    </button>
+    <button class="domain-tab" onclick="filterDomain('Effective')">
+      <span class="dot" style="background:#2e7d32"></span>Effective
+    </button>
+    <button class="domain-tab" onclick="filterDomain('Caring')">
+      <span class="dot" style="background:#ad1457"></span>Caring
+    </button>
+    <button class="domain-tab" onclick="filterDomain('Responsive')">
+      <span class="dot" style="background:#e65100"></span>Responsive
+    </button>
+    <button class="domain-tab" onclick="filterDomain('Well-led')">
+      <span class="dot" style="background:#4527a0"></span>Well-led
+    </button>
+  </div>
+
+  <div class="main-grid">
+
+    <!-- ── LEFT: Add evidence form ──────────────────────────── -->
+    <div>
+      <div class="card">
+        <div class="card-title">Add Evidence Link</div>
+        <div class="field">
+          <label>CQC Domain</label>
+          <select name="domain" id="f-domain">
+            <option value="">— Select domain —</option>
+            <option value="Safe">Safe</option>
+            <option value="Effective">Effective</option>
+            <option value="Caring">Caring</option>
+            <option value="Responsive">Responsive</option>
+            <option value="Well-led">Well-led</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Category</label>
+          <select name="category" id="f-category">
+            <option value="">— Select category —</option>
+            <option value="Policy">Policy</option>
+            <option value="Training">Training</option>
+            <option value="Audit">Audit</option>
+            <option value="Meeting record">Meeting record</option>
+            <option value="Risk assessment">Risk assessment</option>
+            <option value="Procedure">Procedure</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Document Title</label>
+          <input type="text" id="f-title" placeholder="e.g. Safeguarding Policy 2024" />
+        </div>
+        <div class="field">
+          <label>Link / URL</label>
+          <input type="url" id="f-url" placeholder="https://..." />
+        </div>
+        <div class="field">
+          <label>Notes <span style="font-weight:400">(optional)</span></label>
+          <textarea id="f-notes" placeholder="Any extra context, review date, owner…"></textarea>
+        </div>
+        <button id="submit-btn" onclick="addEvidence()">Add Evidence</button>
+        <div id="form-msg" class="form-msg"></div>
+      </div>
+
+      <!-- ── AI BUTTON ──────────────────────────────────────── -->
+      <div class="ai-section">
+        <button id="ai-btn" onclick="runAI()">
+          <span class="ai-icon">🤖</span>
+          Check CQC Inspection Gaps
+          <div class="spinner" id="ai-spinner"></div>
+        </button>
+      </div>
+    </div>
+
+    <!-- ── RIGHT: Evidence list ──────────────────────────────── -->
+    <div>
+      <div class="card">
+        <div class="list-header">
+          <div class="card-title" style="margin:0;padding:0;border:none">Evidence Links</div>
+          <div class="list-count" id="list-count">Loading…</div>
+        </div>
+        <div id="evidence-list">
+          <div class="empty-state"><strong>📂</strong>Connecting to database…</div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /main-grid -->
+
+  <!-- ── AI RESULTS ────────────────────────────────────────── -->
+  <div id="ai-results">
+    <div class="card ai-section">
+      <div class="ai-header">
+        <h3>🔍 Inspection Readiness Report</h3>
+        <div class="ai-stamp" id="ai-stamp"></div>
+      </div>
+      <div id="ai-output"></div>
+    </div>
+  </div>
+
+</div><!-- /page -->
+
+<script>
+/* ─────────────────────────────────────────────────────────────────
+   CONFIG — stored in localStorage
+───────────────────────────────────────────────────────────────── */
+let SUPABASE_URL = localStorage.getItem('cqc_sb_url') || '';
+let SUPABASE_KEY = localStorage.getItem('cqc_sb_key') || '';
+let OPENAI_KEY   = localStorage.getItem('cqc_oai_key') || '';
+
+let supabase = null;
+let allEvidence = [];
+let activeFilter = 'all';
+
+function initSupabase() {
+  if (!SUPABASE_URL || !SUPABASE_KEY) return false;
+  try {
+    supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    return true;
+  } catch(e) { return false; }
+}
+
+function toggleConfig() {
+  const b = document.getElementById('config-banner');
+  const show = b.style.display !== 'block';
+  b.style.display = show ? 'block' : 'none';
+  if (show) {
+    document.getElementById('cfg-supabase-url').value = SUPABASE_URL;
+    document.getElementById('cfg-supabase-key').value = SUPABASE_KEY;
+    document.getElementById('cfg-openai-key').value   = OPENAI_KEY;
+  }
+}
+
+function saveConfig() {
+  SUPABASE_URL = document.getElementById('cfg-supabase-url').value.trim();
+  SUPABASE_KEY = document.getElementById('cfg-supabase-key').value.trim();
+  OPENAI_KEY   = document.getElementById('cfg-openai-key').value.trim();
+  localStorage.setItem('cqc_sb_url',  SUPABASE_URL);
+  localStorage.setItem('cqc_sb_key',  SUPABASE_KEY);
+  localStorage.setItem('cqc_oai_key', OPENAI_KEY);
+  if (initSupabase()) {
+    document.getElementById('config-banner').style.display = 'none';
+    loadEvidence();
+  } else {
+    alert('Could not connect — check your Supabase URL and key.');
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────────
+   DOMAIN FILTER
+───────────────────────────────────────────────────────────────── */
+function filterDomain(domain) {
+  activeFilter = domain;
+  document.querySelectorAll('.domain-tab').forEach(t => t.classList.remove('active'));
+  event.currentTarget.classList.add('active');
+  renderList();
+}
+
+/* ─────────────────────────────────────────────────────────────────
+   DOMAIN COLOUR HELPER
+───────────────────────────────────────────────────────────────── */
+const domainClass = {
+  'Safe': 'd-safe', 'Effective': 'd-effective',
+  'Caring': 'd-caring', 'Responsive': 'd-responsive', 'Well-led': 'd-wellled'
+};
+
+/* ─────────────────────────────────────────────────────────────────
+   LOAD EVIDENCE
+───────────────────────────────────────────────────────────────── */
+async function loadEvidence() {
+  if (!supabase) {
+    document.getElementById('evidence-list').innerHTML =
+      '<div class="empty-state"><strong>🔑</strong>Add your API keys in Settings to get started.</div>';
+    document.getElementById('list-count').textContent = '';
+    return;
+  }
+  try {
+    const { data, error } = await supabase
+      .from('evidence_links')
+      .select('*')
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    allEvidence = data || [];
+    renderList();
+  } catch(e) {
+    document.getElementById('evidence-list').innerHTML =
+      `<div class="empty-state"><strong>⚠️</strong>${e.message}</div>`;
+  }
+}
+
+function renderList() {
+  const filtered = activeFilter === 'all'
+    ? allEvidence
+    : allEvidence.filter(e => e.domain === activeFilter);
+
+  const el = document.getElementById('evidence-list');
+  document.getElementById('list-count').textContent =
+    `${filtered.length} record${filtered.length !== 1 ? 's' : ''}`;
+
+  if (!filtered.length) {
+    el.innerHTML = '<div class="empty-state"><strong>📋</strong>No evidence yet for this domain.<br>Add links using the form.</div>';
+    return;
+  }
+
+  el.innerHTML = filtered.map(ev => `
+    <div class="ev-item" id="ev-${ev.id}">
+      <div class="ev-body">
+        <div class="ev-title">${esc(ev.title)}</div>
+        <div class="ev-meta">
+          <span class="badge badge-domain ${domainClass[ev.domain] || ''}">${esc(ev.domain)}</span>
+          <span class="badge badge-cat">${esc(ev.category)}</span>
+        </div>
+        ${ev.notes ? `<div class="ev-notes">${esc(ev.notes)}</div>` : ''}
+      </div>
+      <div class="ev-actions">
+        <a class="btn-open" href="${esc(ev.url)}" target="_blank" rel="noopener">Open ↗</a>
+        <button class="btn-del" onclick="deleteEvidence('${ev.id}')">✕</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+/* ─────────────────────────────────────────────────────────────────
+   ADD EVIDENCE
+───────────────────────────────────────────────────────────────── */
+async function addEvidence() {
+  const btn = document.getElementById('submit-btn');
+  const msg = document.getElementById('form-msg');
+  const domain   = document.getElementById('f-domain').value;
+  const category = document.getElementById('f-category').value;
+  const title    = document.getElementById('f-title').value.trim();
+  const url      = document.getElementById('f-url').value.trim();
+  const notes    = document.getElementById('f-notes').value.trim();
+
+  if (!domain || !category || !title || !url) {
+    msg.className = 'form-msg err';
+    msg.textContent = 'Please fill in domain, category, title and URL.';
+    return;
+  }
+  if (!supabase) {
+    msg.className = 'form-msg err';
+    msg.textContent = 'Not connected — add your API keys in Settings.';
+    return;
+  }
+
+  btn.disabled = true;
+  msg.textContent = '';
+  try {
+    const { error } = await supabase
+      .from('evidence_links')
+      .insert([{ domain, category, title, url, notes }]);
+    if (error) throw error;
+    msg.className = 'form-msg ok';
+    msg.textContent = '✓ Evidence added.';
+    // reset form
+    ['f-domain','f-category','f-title','f-url','f-notes'].forEach(id => {
+      document.getElementById(id).value = '';
+    });
+    await loadEvidence();
+  } catch(e) {
+    msg.className = 'form-msg err';
+    msg.textContent = e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/* ─────────────────────────────────────────────────────────────────
+   DELETE EVIDENCE
+───────────────────────────────────────────────────────────────── */
+async function deleteEvidence(id) {
+  if (!confirm('Remove this evidence link?')) return;
+  if (!supabase) return;
+  try {
+    const { error } = await supabase.from('evidence_links').delete().eq('id', id);
+    if (error) throw error;
+    allEvidence = allEvidence.filter(e => e.id !== id);
+    renderList();
+  } catch(e) { alert(e.message); }
+}
+
+/* ─────────────────────────────────────────────────────────────────
+   AI GAP ANALYSIS
+───────────────────────────────────────────────────────────────── */
+async function runAI() {
+  if (!OPENAI_KEY) {
+    alert('Add your OpenAI key in Settings first.');
+    return;
+  }
+  if (!allEvidence.length) {
+    alert('No evidence links found. Add some first.');
+    return;
+  }
+
+  const btn     = document.getElementById('ai-btn');
+  const spinner = document.getElementById('ai-spinner');
+  const results = document.getElementById('ai-results');
+  const output  = document.getElementById('ai-output');
+
+  btn.disabled = true;
+  spinner.style.display = 'block';
+  results.style.display = 'block';
+  output.innerHTML = '<p style="color:var(--mid);font-size:13px;">Analysing your evidence… this takes 10–20 seconds.</p>';
+
+  const grouped = {};
+  allEvidence.forEach(e => {
+    if (!grouped[e.domain]) grouped[e.domain] = [];
+    grouped[e.domain].push(`  - [${e.category}] ${e.title}${e.notes ? ` (${e.notes})` : ''}`);
+  });
+
+  const evidenceText = Object.entries(grouped)
+    .map(([domain, items]) => `${domain}:\n${items.join('\n')}`)
+    .join('\n\n');
+
+  const prompt = `You are a CQC (Care Quality Commission) compliance expert helping a UK care manager prepare for inspection.
+
+Analyse the following evidence links grouped by CQC domains: Safe, Effective, Caring, Responsive, Well-led.
+
+Evidence provided:
+${evidenceText}
+
+For each domain, provide your analysis in this EXACT JSON format (respond with ONLY valid JSON, no markdown):
+{
+  "domains": [
+    {
+      "name": "Safe",
+      "status": "good|weak|risk",
+      "summary": "One sentence overall assessment.",
+      "covered": ["What is well evidenced"],
+      "missing": ["What evidence is missing or thin"],
+      "suggestions": ["Specific practical improvement"]
+    }
+  ],
+  "overall": "2-3 sentence overall inspection readiness summary."
+}
+
+Be practical, specific to CQC standards, and direct. Flag genuine risks clearly. If a domain has NO evidence at all, mark it as "risk".`;
+
+  try {
+    const res = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${OPENAI_KEY}`
+      },
+      body: JSON.stringify({
+        model: 'gpt-4o-mini',
+        messages: [{ role: 'user', content: prompt }],
+        temperature: 0.3,
+        max_tokens: 1800
+      })
+    });
+
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error?.message || `OpenAI error ${res.status}`);
+    }
+
+    const data = await res.json();
+    let raw = data.choices[0].message.content.trim();
+    raw = raw.replace(/```json|```/g, '').trim();
+    const parsed = JSON.parse(raw);
+    renderAIResults(parsed);
+
+  } catch(e) {
+    output.innerHTML = `<p style="color:var(--red);font-size:13px;">Error: ${e.message}</p>`;
+  } finally {
+    btn.disabled = false;
+    spinner.style.display = 'none';
+  }
+}
+
+function renderAIResults(data) {
+  const output = document.getElementById('ai-output');
+  const stamp  = document.getElementById('ai-stamp');
+  stamp.textContent = `Generated ${new Date().toLocaleString('en-GB')}`;
+
+  const statusLabel = { good: '✅ Well covered', weak: '⚠️ Needs attention', risk: '🔴 At risk' };
+  const statusClass = { good: 'status-good', weak: 'status-weak', risk: 'status-risk' };
+
+  let html = '';
+
+  if (data.overall) {
+    html += `<div style="background:var(--teal-lt);border-radius:8px;padding:14px 16px;margin-bottom:18px;font-size:13px;color:var(--navy);line-height:1.6;border-left:4px solid var(--teal)">
+      <strong>Overall:</strong> ${esc(data.overall)}
+    </div>`;
+  }
+
+  (data.domains || []).forEach(d => {
+    const covered    = (d.covered    || []).map(x => `<li>${esc(x)}</li>`).join('');
+    const missing    = (d.missing    || []).map(x => `<li>${esc(x)}</li>`).join('');
+    const suggestions= (d.suggestions|| []).map(x => `<li>${esc(x)}</li>`).join('');
+
+    html += `
+    <div class="domain-result">
+      <div class="domain-result-header">
+        <div class="domain-result-name">${esc(d.name)}</div>
+        <span class="status-pill ${statusClass[d.status] || 'status-weak'}">${statusLabel[d.status] || d.status}</span>
+      </div>
+      <p style="margin-bottom:8px">${esc(d.summary)}</p>
+      ${covered ? `<p style="font-size:12px;font-weight:700;color:var(--green);margin:8px 0 3px">✓ Covered</p><ul>${covered}</ul>` : ''}
+      ${missing ? `<p style="font-size:12px;font-weight:700;color:var(--red);margin:8px 0 3px">✗ Missing</p><ul>${missing}</ul>` : ''}
+      ${suggestions ? `<p style="font-size:12px;font-weight:700;color:var(--amber);margin:8px 0 3px">→ Suggestions</p><ul>${suggestions}</ul>` : ''}
+    </div>`;
+  });
+
+  output.innerHTML = html;
+
+  // scroll to results
+  document.getElementById('ai-results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/* ─────────────────────────────────────────────────────────────────
+   HELPERS
+───────────────────────────────────────────────────────────────── */
+function esc(s) {
+  if (!s) return '';
+  return String(s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+/* ─────────────────────────────────────────────────────────────────
+   INIT
+───────────────────────────────────────────────────────────────── */
+window.addEventListener('DOMContentLoaded', () => {
+  if (!SUPABASE_URL || !SUPABASE_KEY || !OPENAI_KEY) {
+    // show config banner automatically on first visit
+    document.getElementById('config-banner').style.display = 'block';
+    document.getElementById('cfg-supabase-url').value = SUPABASE_URL;
+    document.getElementById('cfg-supabase-key').value = SUPABASE_KEY;
+    document.getElementById('cfg-openai-key').value   = OPENAI_KEY;
+  }
+  if (initSupabase()) {
+    loadEvidence();
+  } else {
+    document.getElementById('evidence-list').innerHTML =
+      '<div class="empty-state"><strong>🔑</strong>Add your API keys in Settings to get started.</div>';
+    document.getElementById('list-count').textContent = '';
+  }
+});
+</script>
+</body>
+</html>
